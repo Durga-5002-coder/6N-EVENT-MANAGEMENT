@@ -1,0 +1,6 @@
+{
+  "name": "6N EVENT MANAGEMENT",
+  "description": "Event Planner & Budget Manager with multi-event workspace, task tracking, vendor management, run-of-show scheduling, and real-time budget reconciliation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>6N EVENT MANAGEMENT — Event Planner &amp; Budget Manager</title>
+    <meta
+      name="description"
+      content="6N EVENT MANAGEMENT is a full-stack Event Planner and Budget Manager for organizing multi-event tasks, vendors, schedules, and category budgets."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <!-- Top Navigation Bar (Strict 3-Zone Contract) -->
+      <header class="topbar">
+        <div class="topbar-brand-group">
+          <button
+            type="button"
+            id="mobile-menu-btn"
+            class="icon-btn mobile-only"
+            aria-label="Open events navigation"
+            aria-expanded="false"
+            aria-controls="events-sidebar"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+          <a href="#overview" class="brand-wordmark" id="brand-home-link">6N EVENT MANAGEMENT</a>
+        </div>
+
+        <nav class="topbar-nav" aria-label="Workspace modules">
+          <button type="button" class="nav-link active" data-view="overview" aria-current="page">Overview</button>
+          <button type="button" class="nav-link" data-view="tasks">Tasks</button>
+          <button type="button" class="nav-link" data-view="vendors">Vendors</button>
+          <button type="button" class="nav-link" data-view="schedule">Schedule</button>
+          <button type="button" class="nav-link" data-view="budget">Budget</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button type="button" id="btn-new-event" class="btn btn-primary">New Event</button>
+        </div>
+      </header>
+
+      <!-- Mobile Module Sub-Bar -->
+      <nav class="mobile-module-bar" aria-label="Mobile workspace modules">
+        <button type="button" class="mobile-tab active" data-view="overview">Overview</button>
+        <button type="button" class="mobile-tab" data-view="tasks">Tasks</button>
+        <button type="button" class="mobile-tab" data-view="vendors">Vendors</button>
+        <button type="button" class="mobile-tab" data-view="schedule">Schedule</button>
+        <button type="button" class="mobile-tab" data-view="budget">Budget</button>
+      </nav>
+
+      <!-- Workspace Body: Left Event Switcher Sidebar + Main Content -->
+      <div class="workspace-body">
+        <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+
+        <aside id="events-sidebar" class="sidebar" aria-label="Events directory">
+          <div class="sidebar-header">
+            <h2 class="sidebar-title">Events</h2>
+            <button
+              type="button"
+              id="mobile-close-sidebar"
+              class="icon-btn sidebar-close mobile-only"
+              aria-label="Close events navigation"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+
+          <ul id="sidebar-events-list" class="sidebar-events-list"></ul>
+
+          <div class="sidebar-footer">
+            <button type="button" id="sidebar-new-event-btn" class="btn btn-sidebar-add">
+              + Create Event
+            </button>
+          </div>
+        </aside>
+
+        <main id="main-content" class="main-content" tabindex="-1">
+          <!-- Context Header for Active Event -->
+          <section id="event-context-bar" class="event-context-bar" aria-label="Active event summary"></section>
+
+          <!-- Top KPI Summary Bar -->
+          <section id="kpi-bar" class="kpi-grid" aria-label="Key performance metrics"></section>
+
+          <!-- Over-Budget Alert Banner (shown dynamically when expenses > total budget) -->
+          <div id="over-budget-alert" class="alert-banner alert-danger" role="alert" hidden></div>
+
+          <!-- Active Module Viewport -->
+          <section id="module-view" class="module-view" aria-live="polite"></section>
+
+          <!-- Footer -->
+          <footer class="site-footer">
+            <div class="footer-brand">6N EVENT MANAGEMENT</div>
+            <div class="footer-meta">
+              <span>Event Planner &amp; Budget Manager</span>
+              <span aria-hidden="true">&middot;</span>
+              <span id="storage-mode-label">Local JSON Storage</span>
+              <span aria-hidden="true">&middot;</span>
+              <span>&copy; 2026 6N Event Management</span>
+            </div>
+          </footer>
+        </main>
+      </div>
+    </div>
+
+    <!-- Reusable Accessible Form Dialog -->
+    <dialog id="app-modal" class="modal-dialog" aria-labelledby="modal-title">
+      <div class="modal-surface">
+        <div class="modal-header">
+          <h2 id="modal-title" class="modal-title">Dialog</h2>
+          <button type="button" id="modal-close-btn" class="icon-btn" aria-label="Close dialog">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+        <div id="modal-body" class="modal-body"></div>
+      </div>
+    </dialog>
+
+    <!-- Accessible Confirmation Dialog -->
+    <dialog id="confirm-modal" class="modal-dialog modal-dialog-sm" aria-labelledby="confirm-title">
+      <div class="modal-surface">
+        <div class="modal-header">
+          <h2 id="confirm-title" class="modal-title">Confirm Action</h2>
+          <button type="button" id="confirm-close-btn" class="icon-btn" aria-label="Close confirmation dialog">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <p id="confirm-message" class="confirm-message"></p>
+          <div class="form-actions">
+            <button type="button" id="confirm-cancel-btn" class="btn btn-secondary">Cancel</button>
+            <button type="button" id="confirm-accept-btn" class="btn btn-danger">Delete</button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Toast Notification Region -->
+    <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
