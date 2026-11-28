@@ -17,6 +17,46 @@ export const DEFAULT_CATEGORIES = [
   'Logistics',
 ];
 
+export const DEFAULT_NATION_CODE = 'US';
+
+const DEFAULT_NATION = {
+  code: 'US',
+  name: 'United States',
+  currencyCode: 'USD',
+  currencyName: 'US Dollar',
+  symbol: '$',
+  locale: 'en-US',
+  maxFractionDigits: 2,
+};
+
+export const NATION_CURRENCIES = [
+  { code: 'IN', name: 'India', currencyCode: 'INR', currencyName: 'Indian Rupee', symbol: '₹', locale: 'en-IN', maxFractionDigits: 2 },
+  DEFAULT_NATION,
+  { code: 'GB', name: 'United Kingdom', currencyCode: 'GBP', currencyName: 'British Pound', symbol: '£', locale: 'en-GB', maxFractionDigits: 2 },
+  { code: 'EU', name: 'European Union', currencyCode: 'EUR', currencyName: 'Euro', symbol: '€', locale: 'en-IE', maxFractionDigits: 2 },
+  { code: 'CA', name: 'Canada', currencyCode: 'CAD', currencyName: 'Canadian Dollar', symbol: 'CA$', locale: 'en-CA', maxFractionDigits: 2 },
+  { code: 'AU', name: 'Australia', currencyCode: 'AUD', currencyName: 'Australian Dollar', symbol: 'A$', locale: 'en-AU', maxFractionDigits: 2 },
+  { code: 'AE', name: 'United Arab Emirates', currencyCode: 'AED', currencyName: 'UAE Dirham', symbol: 'AED', locale: 'en-AE', maxFractionDigits: 2 },
+  { code: 'SG', name: 'Singapore', currencyCode: 'SGD', currencyName: 'Singapore Dollar', symbol: 'S$', locale: 'en-SG', maxFractionDigits: 2 },
+  { code: 'JP', name: 'Japan', currencyCode: 'JPY', currencyName: 'Japanese Yen', symbol: '¥', locale: 'ja-JP', maxFractionDigits: 0 },
+  { code: 'BR', name: 'Brazil', currencyCode: 'BRL', currencyName: 'Brazilian Real', symbol: 'R$', locale: 'pt-BR', maxFractionDigits: 2 },
+  { code: 'ZA', name: 'South Africa', currencyCode: 'ZAR', currencyName: 'South African Rand', symbol: 'R', locale: 'en-ZA', maxFractionDigits: 2 },
+  { code: 'MX', name: 'Mexico', currencyCode: 'MXN', currencyName: 'Mexican Peso', symbol: 'MX$', locale: 'es-MX', maxFractionDigits: 2 },
+];
+
+/**
+ * Look up nation & currency metadata by 2-letter nation code (e.g. "IN", "US")
+ * or 3-letter ISO currency code (e.g. "INR", "USD"). Defaults to United States (USD).
+ * @param {string} codeOrCurrency
+ */
+export function getNationByCode(codeOrCurrency) {
+  const normalized = String(codeOrCurrency || '').trim().toUpperCase();
+  return (
+    NATION_CURRENCIES.find((n) => n.code === normalized || n.currencyCode === normalized) ??
+    DEFAULT_NATION
+  );
+}
+
 /**
  * Round a currency figure to 2 decimal places safely.
  * @param {number} value
@@ -29,18 +69,24 @@ export function roundCurrency(value) {
 }
 
 /**
- * Format a numeric value as USD currency with consistent decimals.
+ * Format a numeric value in the active nation's currency and locale.
  * @param {number} amount
+ * @param {string} [nationOrCurrency='US']
  * @returns {string}
  */
-export function formatCurrency(amount) {
+export function formatCurrency(amount, nationOrCurrency = DEFAULT_NATION_CODE) {
+  const nation = getNationByCode(nationOrCurrency);
   const num = roundCurrency(amount);
   const abs = Math.abs(num);
-  const formatted = new Intl.NumberFormat('en-US', {
+  const allowDecimals = nation.maxFractionDigits > 0;
+  const minFraction = allowDecimals && abs % 1 !== 0 ? 2 : 0;
+  const maxFraction = allowDecimals ? 2 : 0;
+
+  const formatted = new Intl.NumberFormat(nation.locale, {
     style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: abs % 1 === 0 ? 0 : 2,
-    maximumFractionDigits: 2,
+    currency: nation.currencyCode,
+    minimumFractionDigits: minFraction,
+    maximumFractionDigits: maxFraction,
   }).format(abs);
   return num < 0 ? `-${formatted}` : formatted;
 }

@@ -212,6 +212,7 @@ textarea {
 .topbar-actions {
   display: flex;
   align-items: center;
+  gap: 10px;
   flex-shrink: 0;
 }
 
@@ -439,6 +440,28 @@ textarea {
 .sidebar-footer {
   padding: 16px;
   border-top: 1px solid var(--sidebar-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sidebar-region-btn {
+  width: 100%;
+  justify-content: flex-start;
+  background: rgba(15, 23, 42, 0.5);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #cbd5e1;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 8px 12px;
+  min-height: 36px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-region-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
 }
 
 .btn-sidebar-add {
@@ -1198,6 +1221,90 @@ textarea {
   line-height: 1.55;
 }
 
+.auth-intro {
+  font-size: 14px;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+.region-preview-box {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  background-color: var(--bg-canvas);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.region-preview-label {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.region-preview-sample {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.btn-google {
+  width: 100%;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  font-weight: 600;
+  gap: 10px;
+}
+
+.btn-google:hover {
+  background-color: var(--bg-subtle);
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background-color: var(--border-hairline);
+}
+
+.account-summary-bar {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  background-color: var(--bg-canvas);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.account-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 14.5px;
+  color: var(--text-primary);
+}
+
+.account-sub {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
 /* ==========================================================================
    Footer & Toast
    ========================================================================== */
@@ -1343,8 +1450,42 @@ textarea {
 }
 
 @media (max-width: 640px) {
+  .topbar {
+    padding: 0 12px;
+    gap: 8px;
+  }
+
+  .topbar-brand {
+    min-width: 0;
+    gap: 6px;
+  }
+
   .brand-wordmark {
-    font-size: 14px;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .topbar-actions {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .topbar-actions .btn {
+    padding: 7px 10px;
+    font-size: 12.5px;
+    min-height: 38px;
+  }
+
+  #btn-new-event {
+    display: none;
+  }
+
+  #btn-auth-action {
+    max-width: 156px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .btn {

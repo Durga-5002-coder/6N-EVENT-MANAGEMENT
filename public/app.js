@@ -17,6 +17,8 @@ import {
   TASK_STATUSES,
   TASK_PRIORITIES,
   PAYMENT_STATUSES,
+  DEFAULT_NATION_CODE,
+  getNationByCode,
   formatCurrency,
   filterAndSortTasks,
   sortScheduleChronologically,
@@ -30,7 +32,35 @@ import {
   openScheduleModal,
   openBudgetCategoryModal,
   openExpenseModal,
+  openGoogleSignUpModal,
+  openAccountRegionModal,
 } from './js/modals.js';
+import {
+  signInWithGoogle,
+  signOutUser,
+  subscribeAuth,
+  loadUserProfile,
+  saveUserProfile,
+} from './js/firebase-bundle.js';
+
+const NATION_STORAGE_KEY = '6n_event_nation_code';
+
+function loadSavedGuestNation() {
+  try {
+    const saved = window.localStorage.getItem(NATION_STORAGE_KEY);
+    return saved ? getNationByCode(saved).code : DEFAULT_NATION_CODE;
+  } catch {
+    return DEFAULT_NATION_CODE;
+  }
+}
+
+function persistGuestNation(code) {
+  try {
+    window.localStorage.setItem(NATION_STORAGE_KEY, code);
+  } catch {
+    // Ignore storage restriction in private iframes
+  }
+}
 
 const state = {
   events: [],
@@ -39,6 +69,10 @@ const state = {
   activeView: 'overview',
   loading: true,
   error: null,
+  user: null,
+  userProfile: null,
+  nationCode: loadSavedGuestNation(),
+  pendingSignupNation: null,
   taskFilters: {
     status: 'All',
     priority: 'All',
@@ -54,6 +88,22 @@ const state = {
   },
 };
 
+function money(amount) {
+  return formatCurrency(amount, state.nationCode);
+}
+
+function activeCurrencyCode() {
+  return getNationByCode(state.nationCode).currencyCode;
+}
+
+function applyNationCode(code) {
+  const nation = getNationByCode(code);
+  state.nationCode = nation.code;
+  persistGuestNation(nation.code);
+  renderAuthAndRegionControls();
+  renderAll();
+}
+
 // ---------------------------------------------------------------------------
 // Initialization & Navigation
 // ---------------------------------------------------------------------------
@@ -61,8 +111,127 @@ const state = {
 async function bootstrap() {
   initDialogListeners();
   bindGlobalControls();
+  renderAuthAndRegionControls();
+  initFirebaseAuth();
   await loadStorageMode();
   await refreshAll();
+}
+
+function initFirebaseAuth() {
+  subscribeAuth(async (user) => {
+    state.user = user;
+    if (!user) {
+      state.userProfile = null;
+      renderAuthAndRegionControls();
+      return;
+    }
+
+    try {
+      // If user just selected a nation inside the Google Sign-Up modal, save it immediately
+      if (state.pendingSignupNation) {
+        const chosen = state.pendingSignupNation;
+        state.pendingSignupNation = null;
+        const saved = await saveUserProfile(user, chosen);
+        state.userProfile = saved;
+        applyNationCode(saved.nationCode);
+        showToast(`Signed in as ${saved.displayName} · Currency set to ${saved.currencyCode}.`);
+        return;
+      }
+
+      const profile = await loadUserProfile(user.uid);
+      if (profile) {
+        state.userProfile = profile;
+        applyNationCode(profile.nationCode);
+      } else {
+        // First-time Google sign-up without pre-selected region: prompt immediately
+        renderAuthAndRegionControls();
+        openAccountRegionModal({
+          user,
+          currentNationCode: state.nationCode,
+          isFirstTimeSetup: true,
+          onSaveNation: async (chosenNation) => {
+            const saved = await saveUserProfile(user, chosenNation);
+            state.userProfile = saved;
+            applyNationCode(saved.nationCode);
+            showToast(`Region set to ${saved.nationName} (${saved.currencyCode}).`);
+          },
+          onSignOut: handleSignOut,
+        });
+      }
+    } catch (err) {
+      renderAuthAndRegionControls();
+      showToast('Signed in with Google. Using selected region currency.', 'info');
+    }
+  });
+}
+
+function renderAuthAndRegionControls() {
+  const nation = getNationByCode(state.nationCode);
+  const authBtn = document.getElementById('btn-auth-action');
+  const regionBtn = document.getElementById('sidebar-region-btn');
+
+  if (regionBtn) {
+    regionBtn.textContent = `Region: ${nation.name} · ${nation.currencyCode} (${nation.symbol})`;
+  }
+
+  if (authBtn) {
+    if (state.user) {
+      const firstName = (state.user.displayName || state.user.email || 'Account').split(' ')[0];
+      authBtn.textContent = `${firstName} · ${nation.currencyCode}`;
+      authBtn.setAttribute('aria-label', `Account settings for ${firstName} (${nation.name}, ${nation.currencyCode})`);
+    } else {
+      authBtn.textContent = 'Sign in with Google';
+      authBtn.setAttribute('aria-label', 'Sign up or sign in with Google and choose region currency');
+    }
+  }
+}
+
+async function handleSignOut() {
+  try {
+    await signOutUser();
+    state.user = null;
+    state.userProfile = null;
+    renderAuthAndRegionControls();
+    showToast('Signed out of Google account.');
+  } catch (err) {
+    showToast(err?.message || 'Unable to sign out.', 'error');
+  }
+}
+
+function openAuthOrRegionDialog() {
+  closeMobileSidebar();
+  if (state.user) {
+    openAccountRegionModal({
+      user: state.user,
+      currentNationCode: state.nationCode,
+      isFirstTimeSetup: false,
+      onSaveNation: async (chosenNation) => {
+        const saved = await saveUserProfile(state.user, chosenNation);
+        state.userProfile = saved;
+        applyNationCode(saved.nationCode);
+        showToast(`Currency updated to ${saved.nationName} (${saved.currencyCode}).`);
+      },
+      onSignOut: handleSignOut,
+    });
+    return;
+  }
+
+  openGoogleSignUpModal({
+    currentNationCode: state.nationCode,
+    onGoogleSignIn: async (chosenNation) => {
+      state.pendingSignupNation = chosenNation;
+      try {
+        await signInWithGoogle();
+      } catch (err) {
+        state.pendingSignupNation = null;
+        throw err;
+      }
+    },
+    onApplyRegionOnly: (chosenNation) => {
+      applyNationCode(chosenNation.code);
+      showToast(`Currency switched to ${chosenNation.name} (${chosenNation.currencyCode} · ${chosenNation.symbol}).`);
+    },
+  });
 }
 
 async function loadStorageMode() {
@@ -95,15 +264,23 @@ function bindGlobalControls() {
     setActiveView('overview');
   });
 
+  // Google Sign-In & Region Currency controls
+  document.getElementById('btn-auth-action')?.addEventListener('click', openAuthOrRegionDialog);
+  document.getElementById('sidebar-region-btn')?.addEventListener('click', openAuthOrRegionDialog);
+
   // New Event CTAs
   const handleCreateEvent = () => {
     closeMobileSidebar();
-    openEventModal(null, async (payload) => {
-      const { event } = await api.createEvent(payload);
-      state.activeEventId = event.id;
-      showToast(`Created event "${event.name}".`);
-      await refreshAll(event.id);
-    });
+    openEventModal(
+      null,
+      async (payload) => {
+        const { event } = await api.createEvent(payload);
+        state.activeEventId = event.id;
+        showToast(`Created event "${event.name}".`);
+        await refreshAll(event.id);
+      },
+      activeCurrencyCode()
+    );
   };
 
   document.getElementById('btn-new-event')?.addEventListener('click', handleCreateEvent);
@@ -230,8 +407,8 @@ function renderSidebarEvents() {
     const isActive = evt.id === state.activeEventId;
     const isOver = Boolean(evt.kpis?.isOverBudget);
     const spentText = evt.kpis
-      ? `${formatCurrency(evt.kpis.totalExpenses)} / ${formatCurrency(evt.totalBudget)}`
-      : formatCurrency(evt.totalBudget);
+      ? `${money(evt.kpis.totalExpenses)} / ${money(evt.totalBudget)}`
+      : money(evt.totalBudget);
 
     const btn = el(
       'button',
@@ -345,8 +522,8 @@ function renderKpiBar() {
       'div',
       { className: 'kpi-cell', dataset: { testid: 'kpi-total-budget' } },
       el('span', { className: 'kpi-label' }, 'Total Budget'),
-      el('span', { className: 'kpi-value' }, formatCurrency(k.totalBudget)),
-      el('span', { className: 'kpi-sub' }, 'Allocated event ceiling')
+      el('span', { className: 'kpi-value' }, money(k.totalBudget)),
+      el('span', { className: 'kpi-sub' }, `Allocated ceiling (${activeCurrencyCode()})`)
     )
   );
 
@@ -356,7 +533,7 @@ function renderKpiBar() {
       'div',
       { className: 'kpi-cell', dataset: { testid: 'kpi-total-expenses' } },
       el('span', { className: 'kpi-label' }, 'Total Expenses'),
-      el('span', { className: 'kpi-value' }, formatCurrency(k.totalExpenses)),
+      el('span', { className: 'kpi-value' }, money(k.totalExpenses)),
       el('span', { className: 'kpi-sub' }, `${k.budgetUsedPercent}% of total budget`)
     )
   );
@@ -370,12 +547,12 @@ function renderKpiBar() {
         dataset: { testid: 'kpi-remaining-funds' },
       },
       el('span', { className: 'kpi-label' }, 'Remaining Funds'),
-      el('span', { className: 'kpi-value' }, formatCurrency(k.remainingFunds)),
+      el('span', { className: 'kpi-value' }, money(k.remainingFunds)),
       el(
         'span',
         { className: 'kpi-sub' },
         k.isOverBudget
-          ? `Over budget by ${formatCurrency(k.overageAmount)}`
+          ? `Over budget by ${money(k.overageAmount)}`
           : 'Available balance'
       )
     )
@@ -406,12 +583,12 @@ function renderKpiBar() {
         el(
           'span',
           { className: 'alert-banner-title' },
-          `Budget Exceeded by ${formatCurrency(k.overageAmount)}`
+          `Budget Exceeded by ${money(k.overageAmount)}`
         ),
         el(
           'span',
           {},
-          `Total logged expenses (${formatCurrency(k.totalExpenses)}) exceed the event budget (${formatCurrency(k.totalBudget)}). Review category spending or adjust the event budget.`
+          `Total logged expenses (${money(k.totalExpenses)}) exceed the event budget (${money(k.totalBudget)}). Review category spending or adjust the event budget.`
         )
       )
     );
@@ -470,12 +647,16 @@ function renderModuleView() {
             type: 'button',
             className: 'btn btn-primary',
             onClick: () =>
-              openEventModal(null, async (payload) => {
-                const { event } = await api.createEvent(payload);
-                state.activeEventId = event.id;
-                showToast(`Created event "${event.name}".`);
-                await refreshAll(event.id);
-              }),
+              openEventModal(
+                null,
+                async (payload) => {
+                  const { event } = await api.createEvent(payload);
+                  state.activeEventId = event.id;
+                  showToast(`Created event "${event.name}".`);
+                  await refreshAll(event.id);
+                },
+                activeCurrencyCode()
+              ),
           },
           'Create First Event'
         )
@@ -673,12 +854,16 @@ function renderOverviewModule(container) {
           type: 'button',
           className: 'btn btn-primary btn-sm',
           onClick: () =>
-            openEventModal(null, async (payload) => {
-              const { event: created } = await api.createEvent(payload);
-              state.activeEventId = created.id;
-              showToast(`Created event "${created.name}".`);
-              await refreshAll(created.id);
-            }),
+            openEventModal(
+              null,
+              async (payload) => {
+                const { event: created } = await api.createEvent(payload);
+                state.activeEventId = created.id;
+                showToast(`Created event "${created.name}".`);
+                await refreshAll(created.id);
+              },
+              activeCurrencyCode()
+            ),
         },
         'New Event'
       )
@@ -721,14 +906,14 @@ function renderOverviewModule(container) {
               ),
               el('td', { className: 'tabular' }, formatDisplayDate(evt.date)),
               el('td', {}, evt.venue),
-              el('td', { className: 'col-num' }, formatCurrency(evt.totalBudget)),
-              el('td', { className: 'col-num' }, formatCurrency(k?.totalExpenses ?? 0)),
+              el('td', { className: 'col-num' }, money(evt.totalBudget)),
+              el('td', { className: 'col-num' }, money(k?.totalExpenses ?? 0)),
               el(
                 'td',
                 {
                   className: k?.isOverBudget ? 'col-num text-danger' : 'col-num text-success',
                 },
-                formatCurrency(k?.remainingFunds ?? evt.totalBudget)
+                money(k?.remainingFunds ?? evt.totalBudget)
               ),
               el(
                 'td',
@@ -1051,7 +1236,7 @@ function renderVendorsModule(container) {
         el(
           'p',
           { className: 'panel-subtitle' },
-          `${vs.totalVendors} vendors · Total agreed ${formatCurrency(vs.totalAgreed)} · ${vs.paidCount} Paid · ${vs.partialCount} Partial · ${vs.pendingCount} Pending`
+          `${vs.totalVendors} vendors · Total agreed ${money(vs.totalAgreed)} · ${vs.paidCount} Paid · ${vs.partialCount} Partial · ${vs.pendingCount} Pending`
         )
       ),
       el(
@@ -1111,7 +1296,7 @@ function renderVendorsModule(container) {
                   el('td', { className: 'row-title' }, vendor.name),
                   el('td', {}, vendor.serviceCategory),
                   el('td', {}, vendor.contactInfo),
-                  el('td', { className: 'col-num' }, formatCurrency(vendor.agreedCost)),
+                  el('td', { className: 'col-num' }, money(vendor.agreedCost)),
                   el(
                     'td',
                     {},
@@ -1279,8 +1464,8 @@ function renderCategoryProgressRow(cat, showActions = true) {
   fill.style.width = `${cat.barWidthPercent}%`;
 
   const statusText = cat.isOverBudget
-    ? `Over by ${formatCurrency(Math.abs(cat.remaining))}`
-    : `${formatCurrency(cat.remaining)} remaining`;
+    ? `Over by ${money(Math.abs(cat.remaining))}`
+    : `${money(cat.remaining)} remaining`;
 
   return el(
     'div',
@@ -1302,7 +1487,7 @@ function renderCategoryProgressRow(cat, showActions = true) {
         el(
           'span',
           { className: 'tabular' },
-          `${formatCurrency(cat.spentAmount)} spent of ${formatCurrency(cat.allocatedAmount)}`
+          `${money(cat.spentAmount)} spent of ${money(cat.allocatedAmount)}`
         ),
         showActions
           ? el(
@@ -1370,7 +1555,7 @@ function renderBudgetModule(container) {
         el(
           'p',
           { className: 'panel-subtitle' },
-          `${formatCurrency(totalAllocated)} allocated across ${categoryBreakdown.length} categories`
+          `${money(totalAllocated)} allocated across ${categoryBreakdown.length} categories`
         )
       ),
       el(
@@ -1536,7 +1721,7 @@ function renderBudgetModule(container) {
                   ),
                   el('td', {}, exp.category),
                   el('td', {}, exp.vendorName || 'Direct Purchase'),
-                  el('td', { className: 'col-num' }, formatCurrency(exp.amount)),
+                  el('td', { className: 'col-num' }, money(exp.amount)),
                   el(
                     'td',
                     { className: 'col-actions' },
@@ -1577,11 +1762,15 @@ function renderBudgetModule(container) {
 // ---------------------------------------------------------------------------
 
 function handleEditEvent(evt) {
-  openEventModal(evt, async (payload) => {
-    await api.updateEvent(evt.id, payload);
-    showToast(`Updated "${payload.name}".`);
-    await refreshAll(evt.id);
-  });
+  openEventModal(
+    evt,
+    async (payload) => {
+      await api.updateEvent(evt.id, payload);
+      showToast(`Updated "${payload.name}".`);
+      await refreshAll(evt.id);
+    },
+    activeCurrencyCode()
+  );
 }
 
 async function handleDeleteEvent(evt) {
@@ -1655,19 +1844,27 @@ async function handleDeleteTask(task) {
 }
 
 function handleAddVendor() {
-  openVendorModal(null, async (payload) => {
-    await api.createVendor({ eventId: state.activeEventId, ...payload });
-    showToast(`Added vendor "${payload.name}".`);
-    await refreshAll(state.activeEventId);
-  });
+  openVendorModal(
+    null,
+    async (payload) => {
+      await api.createVendor({ eventId: state.activeEventId, ...payload });
+      showToast(`Added vendor "${payload.name}".`);
+      await refreshAll(state.activeEventId);
+    },
+    activeCurrencyCode()
+  );
 }
 
 function handleEditVendor(vendor) {
-  openVendorModal(vendor, async (payload) => {
-    await api.updateVendor(vendor.id, payload);
-    showToast(`Updated vendor "${payload.name}".`);
-    await refreshAll(state.activeEventId);
-  });
+  openVendorModal(
+    vendor,
+    async (payload) => {
+      await api.updateVendor(vendor.id, payload);
+      showToast(`Updated vendor "${payload.name}".`);
+      await refreshAll(state.activeEventId);
+    },
+    activeCurrencyCode()
+  );
 }
 
 async function handleQuickVendorPayment(vendor, newPaymentStatus) {
@@ -1737,11 +1934,15 @@ async function handleDeleteScheduleItem(item) {
 }
 
 function handleSaveBudgetCategory(existingCat) {
-  openBudgetCategoryModal(existingCat, async (payload) => {
-    await api.saveBudgetCategory(state.activeEventId, payload);
-    showToast(`Saved budget limit for ${payload.category}.`);
-    await refreshAll(state.activeEventId);
-  });
+  openBudgetCategoryModal(
+    existingCat,
+    async (payload) => {
+      await api.saveBudgetCategory(state.activeEventId, payload);
+      showToast(`Saved budget limit for ${payload.category}.`);
+      await refreshAll(state.activeEventId);
+    },
+    activeCurrencyCode()
+  );
 }
 
 async function handleDeleteBudgetCategory(cat) {
@@ -1770,7 +1971,8 @@ function handleAddExpense() {
       await api.createExpense({ eventId: state.activeEventId, ...payload });
       showToast(`Logged expense "${payload.title}".`);
       await refreshAll(state.activeEventId);
-    }
+    },
+    activeCurrencyCode()
   );
 }
 
@@ -1783,14 +1985,15 @@ function handleEditExpense(expense) {
       await api.updateExpense(expense.id, payload);
       showToast(`Updated expense "${payload.title}".`);
       await refreshAll(state.activeEventId);
-    }
+    },
+    activeCurrencyCode()
   );
 }
 
 async function handleDeleteExpense(expense) {
   const confirmed = await openConfirmDialog({
     title: 'Delete Expense',
-    message: `Delete expense "${expense.title}" (${formatCurrency(expense.amount)})? Total spent and remaining funds will be recalculated immediately.`,
+    message: `Delete expense "${expense.title}" (${money(expense.amount)})? Total spent and remaining funds will be recalculated immediately.`,
     confirmLabel: 'Delete Expense',
   });
   if (!confirmed) return;

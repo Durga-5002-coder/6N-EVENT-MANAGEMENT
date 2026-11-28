@@ -1,0 +1,59 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile storing selected nation/region and preferred currency for 6N EVENT MANAGEMENT.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name from Google Sign-In.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "nationCode": {
+          "type": "string",
+          "description": "ISO region/nation code selected during sign-up or in account settings.",
+          "enum": ["IN", "US", "GB", "EU", "CA", "AU", "AE", "SG", "JP", "BR", "ZA", "MX"]
+        },
+        "nationName": {
+          "type": "string",
+          "description": "Human-readable nation name corresponding to nationCode.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "currencyCode": {
+          "type": "string",
+          "description": "ISO 4217 currency code mapped from the user's selected nation.",
+          "enum": ["INR", "USD", "GBP", "EUR", "CAD", "AUD", "AED", "SGD", "JPY", "BRL", "ZAR", "MXN"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "nationCode", "nationName", "currencyCode", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Owner-private user preferences storing selected nation/region and automatic currency setting."
+    }
+  }
+}

@@ -23,20 +23,25 @@ const PUBLIC_DIR = path.resolve(__dirname, 'public');
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
-// Restrict CORS cleanly if CORS_ORIGIN is configured, otherwise reflect same-origin
+// Restrict cross-origin access if CORS_ORIGIN is configured, while always permitting same-origin requests
 const allowedOrigins = (process.env.CORS_ORIGIN || '')
   .split(',')
   .map((o) => o.trim())
   .filter(Boolean);
 
 app.use(
-  cors({
-    origin(origin, callback) {
-      if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-      return callback(new Error('Origin not allowed by CORS'));
-    },
+  cors((req, callback) => {
+    const origin = req.header('Origin');
+    const host = req.header('Host');
+    const isSameOrigin =
+      !origin ||
+      (host && (origin === `http://${host}` || origin === `https://${host}`));
+    const isAllowed =
+      isSameOrigin ||
+      allowedOrigins.length === 0 ||
+      allowedOrigins.includes(origin);
+
+    callback(null, { origin: isAllowed });
   })
 );
 

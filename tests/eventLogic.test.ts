@@ -12,6 +12,9 @@ import {
   validateVendorPayload,
   validateExpensePayload,
   hasUnsafeKeys,
+  NATION_CURRENCIES,
+  getNationByCode,
+  formatCurrency,
 } from '../public/js/eventLogic.js';
 
 test('computeEventKpis calculates budget, expenses, remaining funds, and task completion', () => {
@@ -169,4 +172,33 @@ test('payload validators reject invalid inputs and NoSQL operator keys', () => {
   });
   assert.equal(goodEvent.error, undefined);
   assert.equal(goodEvent.data.totalBudget, 12000);
+});
+
+test('nation currency lookup and formatting switch accurately for India, USA, UK, EU, and Japan', () => {
+  assert.ok(NATION_CURRENCIES.length >= 10);
+
+  const india = getNationByCode('IN');
+  assert.equal(india.name, 'India');
+  assert.equal(india.currencyCode, 'INR');
+  assert.equal(formatCurrency(150000, 'IN'), '₹1,50,000');
+  assert.equal(formatCurrency(-1830, 'IN'), '-₹1,830');
+
+  const usa = getNationByCode('US');
+  assert.equal(usa.currencyCode, 'USD');
+  assert.equal(formatCurrency(48000, 'US'), '$48,000');
+
+  const uk = getNationByCode('GB');
+  assert.equal(uk.currencyCode, 'GBP');
+  assert.equal(formatCurrency(48000, 'GB'), '£48,000');
+
+  const eu = getNationByCode('EU');
+  assert.equal(eu.currencyCode, 'EUR');
+  assert.equal(formatCurrency(48000, 'EU'), '€48,000');
+
+  const japan = getNationByCode('JP');
+  assert.equal(japan.currencyCode, 'JPY');
+  assert.equal(formatCurrency(48000, 'JP'), '￥48,000');
+
+  // Unknown codes gracefully default to US / USD
+  assert.equal(getNationByCode('UNKNOWN').code, 'US');
 });
